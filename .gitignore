@@ -1,0 +1,10 @@
+*.exe
+*.zip
+bin/
+obj/
+*.log
+.vs/
+auth.json
+*.auth.json
+profiles/
+backups/
