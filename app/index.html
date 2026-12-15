@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Codex 账号接力</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --text:#17191d; --muted:#8a8f98;
+    --border:rgba(20,24,40,.07); --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px -12px rgba(16,24,40,.14);
+    --primary:#2563eb; --primary2:#1d4ed8; --danger:#e5484d; --ok:#30a46c; --warn:#e8a13a;
+    --track:rgba(20,24,40,.08); --hover:rgba(20,24,40,.045); --input:#fff;
+  }
+  html[data-theme="dark"]{
+    --bg:#16181d; --surface:#1e2128; --text:#f2f3f5; --muted:#9aa0ab;
+    --border:rgba(255,255,255,.08); --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 28px -12px rgba(0,0,0,.55);
+    --track:rgba(255,255,255,.10); --hover:rgba(255,255,255,.05); --input:#24272f;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none}
+  html,body{height:100%}
+  body{
+    font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{display:flex;flex-direction:column;height:100vh}
+  /* ---------- 标题栏 ---------- */
+  header{
+    display:flex;align-items:center;gap:10px;padding:14px 16px 10px;flex:none;
+    -webkit-app-region:drag;
+  }
+  header .logo{width:26px;height:26px;border-radius:7px;flex:none;
+    background:linear-gradient(145deg,#1e3a8a,#172554);display:grid;place-items:center;
+    box-shadow:0 2px 6px -1px rgba(30,58,138,.5),inset 0 1px 0 rgba(255,255,255,.18)}
+  header h1{font-size:15px;font-weight:650;letter-spacing:.2px;flex:1}
+  .icon-btn{
+    width:32px;height:32px;border:none;border-radius:9px;background:transparent;color:var(--muted);
+    display:grid;place-items:center;cursor:pointer;transition:background .15s,color .15s;flex:none;
+  }
+  .icon-btn:hover{background:var(--hover);color:var(--text)}
+  .icon-btn:active{transform:translateY(1px)}
+  .icon-btn svg{width:18px;height:18px}
+  /* ---------- 主体 ---------- */
+  main{flex:1;overflow-y:auto;padding:6px 16px 16px;scrollbar-width:thin}
+  main::-webkit-scrollbar{width:0}
+  main::-webkit-scrollbar-thumb{background:var(--track);border-radius:3px}
+  .view{display:none;animation:fade .22s ease}
+  .view.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  /* ---------- 账号卡片 ---------- */
+  .card{
+    position:relative;border-radius:18px;padding:14px 16px;margin-bottom:10px;
+    background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);
+    transition:transform .15s ease,box-shadow .15s ease;
+  }
+  .card::before{content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;
+    background:linear-gradient(135deg,var(--tint) 0%,transparent 62%)}
+  .card>*{position:relative}
+  .card.current{padding:16px 18px 14px}
+  .row{display:flex;align-items:center;gap:14px}
+  .avatar{border-radius:50%;flex:none;overflow:hidden;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.05),0 2px 8px -2px rgba(0,0,0,.18)}
+  .avatar svg{display:block;width:100%;height:100%}
+  .meta{flex:1;min-width:0}
+  .name{font-weight:650;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .current .name{font-size:19px}
+  .sub{color:var(--muted);font-size:12.5px;margin-top:3px;display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none;
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+  .dot.bad{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent)}
+  /* 额度 */
+  .quota{margin-top:11px;display:flex;flex-direction:column;gap:7px}
+  .q-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+  .q-label{width:34px;flex:none}
+  .q-track{flex:1;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+  .q-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 72%,#fff));
+    transition:width .6s cubic-bezier(.22,1,.36,1)}
+  .q-fill.low{background:linear-gradient(90deg,#e8a13a,#f0b65a)}
+  .q-fill.empty{background:linear-gradient(90deg,#e5484d,#ef6a6e)}
+  .q-val{flex:none;font-variant-numeric:tabular-nums;color:var(--text);font-weight:600;min-width:38px;text-align:right}
+  .q-reset{flex:none;font-variant-numeric:tabular-nums;min-width:86px;text-align:right}
+  .q-stale{font-size:11.5px;color:var(--muted);opacity:.85}
+  /* ---------- 按钮 ---------- */
+  .btn{
+    border:none;cursor:pointer;font:inherit;font-weight:600;font-size:13.5px;
+    border-radius:12px;padding:0 18px;height:40px;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--accent,#2563eb) 86%,#fff),color-mix(in srgb,var(--accent,#2563eb) 88%,#000));
+    box-shadow:0 1px 2px rgba(16,24,40,.18),0 6px 16px -6px color-mix(in srgb,var(--accent,#2563eb) 65%,transparent),
+      inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.14);
+    transition:filter .15s,transform .08s,box-shadow .15s;white-space:nowrap;
+  }
+  .btn:hover{filter:brightness(1.07)}
+  .btn:active{transform:translateY(1px);filter:brightness(.97);
+    box-shadow:0 1px 2px rgba(16,24,40,.2),inset 0 2px 5px rgba(0,0,0,.18)}
+  .btn:disabled{opacity:.55;cursor:default;filter:grayscale(.3)}
+  .btn.ghost{
+    background:var(--surface);color:var(--text);border:1px solid var(--border);
+    box-shadow:0 1px 2px rgba(16,24,40,.06),inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  html[data-theme="dark"] .btn.ghost{box-shadow:0 1px 2px rgba(0,0,0,.3)}
+  .btn.ghost:hover{background:var(--hover);filter:none}
+  .btn.big{width:100%;height:48px;font-size:15px;border-radius:14px;--accent:#2563eb}
+  .card .btn{height:38px}
+  .current .btn{margin-top:12px;width:100%;height:42px;font-size:14.5px}
+  .empty{text-align:center;color:var(--muted);padding:44px 20px 30px;line-height:1.7}
+  .empty .big{font-size:15px;color:var(--text);font-weight:600;margin-bottom:4px}
+  /* ---------- 设置 ---------- */
+  .back{display:flex;align-items:center;gap:6px;background:none;border:none;font:inherit;
+    font-size:15px;font-weight:650;color:var(--text);cursor:pointer;padding:2px 0 14px}
+  .back svg{width:18px;height:18px;color:var(--muted)}
+  .group{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+    box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden}
+  .group h3{font-size:12px;font-weight:650;color:var(--muted);letter-spacing:.6px;
+    padding:14px 16px 6px}
+  .item{display:flex;align-items:center;gap:12px;padding:11px 16px 14px}
+  .item .grow{flex:1}
+  .item .t{font-weight:550}
+  .item .d{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.55}
+  .seg{display:flex;background:var(--track);border-radius:11px;padding:3px;gap:2px}
+  .seg button{border:none;background:transparent;font:inherit;font-size:13px;font-weight:550;
+    color:var(--muted);padding:6px 14px;border-radius:8px;cursor:pointer;transition:all .15s}
+  .seg button.on{background:var(--surface);color:var(--text);
+    box-shadow:0 1px 3px rgba(16,24,40,.16),0 2px 8px -2px rgba(16,24,40,.12)}
+  .switch{width:46px;height:27px;border-radius:14px;border:none;cursor:pointer;flex:none;
+    background:var(--track);position:relative;transition:background .2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:left .2s cubic-bezier(.22,1,.36,1)}
+  .switch.on{background:var(--primary)}
+  .switch.on::after{left:22px}
+  .about{text-align:center;color:var(--muted);font-size:12.5px;padding:8px 0 4px;line-height:1.8}
+  /* ---------- 向导 ---------- */
+  .wiz{padding-top:8px}
+  .wiz h2{font-size:19px;font-weight:680;margin-bottom:6px}
+  .wiz .lead{color:var(--muted);line-height:1.65;margin-bottom:20px}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:7px}
+  .field input{
+    width:100%;height:46px;border-radius:13px;border:1px solid var(--border);background:var(--input);
+    font:inherit;font-size:15px;color:var(--text);padding:0 15px;outline:none;transition:border .15s,box-shadow .15s;
+    -webkit-user-select:text;user-select:text;
+  }
+  .field input:focus{border-color:var(--primary);box-shadow:0 0 0 3.5px color-mix(in srgb,var(--primary) 18%,transparent)}
+  .wiz .btn.big{margin-top:16px}
+  .linkline{margin-top:18px;text-align:center;font-size:13px;color:var(--muted);line-height:1.7}
+  .linkline a{color:var(--primary);text-decoration:none;font-weight:550;cursor:pointer}
+  .linkline a:hover{text-decoration:underline}
+  .codebox{
+    margin-top:6px;border-radius:18px;padding:26px 18px 22px;text-align:center;
+    background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow);
+  }
+  .codebox .cap{color:var(--muted);font-size:13px;margin-bottom:10px}
+  .code{font-size:40px;font-weight:720;letter-spacing:5px;font-variant-numeric:tabular-nums;
+    cursor:pointer;padding:4px 10px;border-radius:12px;transition:background .15s}
+  .code:hover{background:var(--hover)}
+  .codebox .hint{color:var(--muted);font-size:12.5px;margin-top:10px;line-height:1.65}
+  .waiting{display:flex;align-items:center;justify-content:center;gap:9px;color:var(--muted);
+    font-size:13px;margin-top:18px}
+  .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--track);
+    border-top-color:var(--primary);animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .note{margin-top:16px;border-radius:14px;padding:13px 15px;font-size:13px;line-height:1.7;
+    background:color-mix(in srgb,var(--warn) 10%,var(--surface));
+    border:1px solid color-mix(in srgb,var(--warn) 26%,transparent)}
+  .note a{color:var(--primary);font-weight:600;text-decoration:none;cursor:pointer}
+  .note .acts{display:flex;gap:10px;margin-top:12px}
+  .note .acts .btn{flex:1;height:40px}
+  #repairBanner{margin-bottom:10px}
+  .btnrow{display:flex;gap:10px;margin-top:12px}
+  .btnrow .btn{flex:1;margin-top:0!important}
+  .countdown{font-variant-numeric:tabular-nums;font-weight:650;color:var(--text)}
+  .hidden{display:none!important}
+  /* 右键菜单 */
+  #menu{position:fixed;z-index:50;min-width:168px;padding:5px;border-radius:13px;
+    background:var(--surface);border:1px solid var(--border);
+    box-shadow:0 4px 12px rgba(16,24,40,.12),0 16px 40px -8px rgba(16,24,40,.28);
+    display:none;animation:fade .14s ease}
+  #menu button{display:flex;width:100%;border:none;background:none;font:inherit;font-size:13.5px;
+    color:var(--text);padding:8px 11px;border-radius:8px;cursor:pointer;text-align:left}
+  #menu button:hover{background:var(--hover)}
+  #menu button.danger{color:var(--danger)}
+  /* 提示条 */
+  #toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);z-index:60;
+    background:#1c1f26;color:#fff;font-size:13.5px;font-weight:550;padding:11px 18px;border-radius:12px;
+    box-shadow:0 10px 30px -6px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:all .25s ease;
+    max-width:88%;text-align:center;line-height:1.5}
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+  /* 确认框 */
+  #mask{position:fixed;inset:0;z-index:55;background:rgba(10,12,18,.42);display:none;
+    place-items:center;backdrop-filter:blur(3px)}
+  #mask.on{display:grid}
+  .dialog{width:320px;background:var(--surface);border-radius:20px;padding:24px 22px 18px;
+    box-shadow:0 24px 60px -12px rgba(0,0,0,.45);animation:pop .2s cubic-bezier(.22,1,.36,1)}
+  @keyframes pop{from{opacity:0;transform:scale(.95) translateY(6px)}to{opacity:1;transform:none}}
+  .dialog h3{font-size:16px;font-weight:680;margin-bottom:9px}
+  .dialog p{color:var(--muted);line-height:1.7;font-size:13.5px}
+  .dialog .acts{display:flex;gap:10px;margin-top:20px}
+  .dialog .acts .btn{flex:1}
+  .dialog input{width:100%;height:44px;border-radius:12px;border:1px solid var(--border);
+    background:var(--input);font:inherit;font-size:15px;color:var(--text);padding:0 14px;outline:none;
+    -webkit-user-select:text;user-select:text}
+  .dialog input:focus{border-color:var(--primary);box-shadow:0 0 0 3.5px color-mix(in srgb,var(--primary) 18%,transparent)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="titlebar">
+    <div class="logo" id="logo"></div>
+    <h1>Codex 账号接力</h1>
+    <button class="icon-btn" id="gearBtn" title="设置"></button>
+    <button class="icon-btn" id="minBtn" title="收起"></button>
+    <button class="icon-btn" id="closeBtn" title="关闭"></button>
+  </header>
+  <main>
+    <!-- 主页 -->
+    <section class="view on" id="viewHome">
+      <div id="repairBanner"></div>
+      <div id="accounts"></div>
+      <button class="btn big" id="addBtn">＋ 添加账号</button>
+    </section>
+    <!-- 设置 -->
+    <section class="view" id="viewSettings">
+      <button class="back" id="settingsBack"></button>
+      <div class="group">
+        <h3>外观</h3>
+        <div class="item"><div class="grow"><div class="t">主题</div></div>
+          <div class="seg" id="themeSeg">
+            <button data-v="system">跟随系统</button><button data-v="light">浅色</button><button data-v="dark">深色</button>
+          </div>
+        </div>
+      </div>
+      <div class="group">
+        <h3>悬浮球</h3>
+        <div class="item"><div class="grow"><div class="t">开机自动启动</div>
+          <div class="d">登录 Windows 后自动显示悬浮球</div></div>
+          <button class="switch" id="autoStartSw"></button>
+        </div>
+      </div>
+      <div class="group">
+        <h3>使用说明</h3>
+        <div class="item"><div class="grow"><div class="d" style="font-size:13px">
+          额度用完时，点另一个账号的「切换此账号」，应用会自动保存当前账号、重启 Codex 并换上新账号。打开原来的对话，输入「继续」就能接着跑。<br><br>
+          添加账号走官方设备码授权：在浏览器里登录要添加的账号，打开 设置 / Settings → 账户安全与登录 / Security and login，在 应用安全 / App security 区域打开「为 Codex、Excel、PowerPoint 和 Word 启用设备代码登录 / Enable device code sign-in for Codex, Excel, PowerPoint, and Word」（每个账号只开一次）。然后在本应用点「开始授权」，在浏览器打开授权页面 auth.openai.com/codex/device，输入一次性码（Enter the code）、点确认（Continue / Authorize）即可，无需手机号验证。<br><br>
+          同一个账号在多台电脑上用，请每台电脑单独授权添加，不要把 auth.json 拷过去共用——续期令牌共用会互相顶失效。<br><br>
+          个别账号在浏览器确认时可能要求手机号验证，这是账号本身的安全验证，本应用无法绕过。账号右键可以改名、排序、重新授权和删除。
+        </div></div></div>
+      </div>
+      <div class="about">Codex 账号接力 v1.0<br>登录文件只保存在本机，不上传</div>
+    </section>
+    <!-- 添加向导 -->
+    <section class="view" id="viewWizard">
+      <button class="back" id="wizBack"></button>
+      <div class="wiz" id="wizStep1">
+        <h2>添加账号</h2>
+        <p class="lead">点「开始授权」后，本应用会生成一个一次性码；你在浏览器里登录要添加的账号、填码确认，账号就添加好了。全程无需手机号验证。</p>
+        <div class="field"><label>账号名字</label><input id="wizName" value="4号"></div>
+        <div class="note hidden" id="wizErrorNote"></div>
+        <button class="btn big" id="wizStart">开始授权</button>
+        <div class="linkline">
+          <a id="wizSwitchLink">首次使用？先在浏览器里打开授权开关 ›</a>
+          <div class="note hidden" id="wizSwitchNote">
+            在浏览器里登录要添加的账号，打开 设置 / Settings → 账户安全与登录 / Security and login，
+            在 应用安全 / App security 区域，把「为 Codex、Excel、PowerPoint 和 Word 启用设备代码登录 /
+            Enable device code sign-in for Codex, Excel, PowerPoint, and Word」开关打开。每个账号只开一次，以后不用再开。<br>
+            <a id="wizOpenSettings">打开 ChatGPT 设置 ›</a>
+          </div>
+        </div>
+        <div class="linkline">
+          <a id="wizImportLink">已有 auth.json 登录文件？直接导入 ›</a><br>
+          适合手里已有登录文件的人；没有就用上面的授权添加，不用管这个。
+        </div>
+      </div>
+      <div class="wiz hidden" id="wizStep2">
+        <h2>在浏览器里确认</h2>
+        <p class="lead">在浏览器里打开授权页面 auth.openai.com/codex/device，登录要添加的账号，
+          输入下面的一次性码（Enter the code），点确认（Continue / Authorize）。</p>
+        <div class="codebox">
+          <div class="cap">一次性码（点击复制）</div>
+          <div class="code" id="wizCode">····-····</div>
+          <div class="hint" id="wizCountdown">一次性码 15 分钟内有效</div>
+        </div>
+        <button class="btn big" id="wizOpenAuth" style="margin-top:16px">在浏览器里打开授权页面</button>
+        <button class="btn big ghost hidden" id="wizReget" style="margin-top:10px">重新获取一次性码</button>
+        <div class="waiting"><div class="spin"></div><span id="wizWaitText">等待你在浏览器里确认…</span></div>
+        <div class="linkline"><a id="wizCancel">取消添加</a></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="menu"></div>
+<div id="mask"><div class="dialog" id="dialog"></div></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+window.addEventListener("error", e=>{
+  try{ if(window.chrome&&window.chrome.webview)
+    window.chrome.webview.postMessage(JSON.stringify({id:0,method:"jsError",
+      args:{message:(e.message||"")+" @"+(e.lineno||"")+":"+(e.colno||"")}})); }catch(_){}
+});
+/* ================= 宿主通信 ================= */
+const host = window.chrome && window.chrome.webview ? window.chrome.webview : null;
+let seq = 0; const pending = {};
+function call(method, args){
+  return new Promise((resolve,reject)=>{
+    if(!host){ mockCall(method,args).then(resolve,reject); return; }
+    const id = ++seq; pending[id] = {resolve,reject};
+    host.postMessage(JSON.stringify({id,method,args:args||{}}));
+  });
+}
+if(host) host.addEventListener("message", e=>{
+  let m; try{ m = typeof e.data==="string" ? JSON.parse(e.data) : e.data; }catch(_){ return; }
+  if(m.event){ onEvent(m.event, m.data); return; }
+  const p = pending[m.id]; if(!p) return; delete pending[m.id];
+  if(m.error) p.reject(new Error(m.error)); else p.resolve(m.result);
+});
+function onEvent(name, data){
+  if(name==="state") render(data);
+  if(name==="wizard") wizardEvent(data);
+  if(name==="toast") toast(data);
+  if(name==="theme") applyTheme(data);
+}
+
+/* ================= 图标与头像 ================= */
+const ICONS = {
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  min:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  logo:'<svg width="17" height="17" viewBox="0 0 48 48" fill="none"><path d="M33.5 13.5A13 13 0 1 0 37 24" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/><path d="M14.5 34.5A13 13 0 1 0 11 24" stroke="#fbbf24" stroke-width="5.5" stroke-linecap="round"/></svg>'
+};
+document.getElementById("gearBtn").innerHTML = ICONS.gear;
+document.getElementById("minBtn").innerHTML = ICONS.min;
+document.getElementById("closeBtn").innerHTML = ICONS.close;
+document.getElementById("logo").innerHTML = ICONS.logo;
+document.getElementById("settingsBack").innerHTML = ICONS.back + "设置";
+document.getElementById("wizBack").innerHTML = ICONS.back + "返回";
+
+/* 8 种卡通头像（SVG 矢量，任意尺寸不糊） */
+const AVATARS = [
+  {bg:"#dbeafe",skin:"#f2c49b",hair:"#3b2f2f",shirt:"#ef4444",style:"cap"},
+  {bg:"#ede9fe",skin:"#c68863",hair:"#1f2937",shirt:"#f59e0b",style:"short"},
+  {bg:"#d1fae5",skin:"#ffd9b3",hair:"#b45309",shirt:"#8b5cf6",style:"long"},
+  {bg:"#fce7f3",skin:"#8d5524",hair:"#111827",shirt:"#06b6d4",style:"curly"},
+  {bg:"#fef3c7",skin:"#f2c49b",hair:"#6b4423",shirt:"#10b981",style:"bun"},
+  {bg:"#e0f2fe",skin:"#e8b08a",hair:"#374151",shirt:"#3b82f6",style:"short"},
+  {bg:"#ffe4e6",skin:"#ffd9b3",hair:"#7c2d12",shirt:"#ec4899",style:"long"},
+  {bg:"#e0e7ff",skin:"#c68863",hair:"#111827",shirt:"#6366f1",style:"cap"}
+];
+function avatarSvg(seed){
+  const a = AVATARS[Math.abs(seed)%8];
+  let hair = "";
+  if(a.style==="cap") hair = `<path d="M22 40a18 18 0 0 1 36 0z" fill="${a.shirt}"/><rect x="18" y="38" width="44" height="5" rx="2.5" fill="${a.shirt}"/>`;
+  else if(a.style==="short") hair = `<path d="M24 44a16 16 0 0 1 32 0l-1.5-6.5a14.5 11 0 0 0-29 0z" fill="${a.hair}"/>`;
+  else if(a.style==="long") hair = `<path d="M21 66V42a19 19 0 0 1 38 0v24h-9V44a10 10 0 0 0-20 0v22z" fill="${a.hair}"/>`;
+  else if(a.style==="curly") hair = `<circle cx="28" cy="32" r="8" fill="${a.hair}"/><circle cx="40" cy="27" r="9" fill="${a.hair}"/><circle cx="52" cy="32" r="8" fill="${a.hair}"/>`;
+  else if(a.style==="bun") hair = `<circle cx="40" cy="21" r="7" fill="${a.hair}"/><path d="M24 44a16 16 0 0 1 32 0l-1.5-6.5a14.5 11 0 0 0-29 0z" fill="${a.hair}"/>`;
+  return `<svg viewBox="0 0 80 80"><rect width="80" height="80" fill="${a.bg}"/>
+    <path d="M14 80c2-13 13-19 26-19s24 6 26 19z" fill="${a.shirt}"/>
+    <circle cx="40" cy="43" r="16" fill="${a.skin}"/>${hair}
+    <circle cx="34.5" cy="44" r="1.9" fill="#26221f"/><circle cx="45.5" cy="44" r="1.9" fill="#26221f"/>
+    <path d="M35.5 51.5q4.5 3.6 9 0" stroke="#26221f" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <circle cx="29.5" cy="49.5" r="2.6" fill="#f4a261" opacity=".45"/><circle cx="50.5" cy="49.5" r="2.6" fill="#f4a261" opacity=".45"/></svg>`;
+}
+/* 账号专属色（淡底色融合背景，强调色用于按钮/进度条） */
+const COLORS = [
+  {accent:"#3b82f6",tint:"rgba(59,130,246,.10)"},
+  {accent:"#8b5cf6",tint:"rgba(139,92,246,.10)"},
+  {accent:"#10b981",tint:"rgba(16,185,129,.10)"},
+  {accent:"#f59e0b",tint:"rgba(245,158,11,.11)"},
+  {accent:"#ec4899",tint:"rgba(236,72,153,.09)"},
+  {accent:"#06b6d4",tint:"rgba(6,182,212,.10)"},
+  {accent:"#ef4444",tint:"rgba(239,68,68,.09)"},
+  {accent:"#6366f1",tint:"rgba(99,102,241,.10)"}
+];
+
+/* ================= 状态与渲染 ================= */
+let state = {accounts:[], codexInstalled:true, settings:{themeMode:"system",autoStart:false}};
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function fmtReset(resetAt, afterSec){
+  let sec = afterSec;
+  if(resetAt){ sec = Math.round((new Date(resetAt).getTime() - Date.now())/1000); }
+  if(sec==null || isNaN(sec)) return "";
+  if(sec<=0) return "即将刷新";
+  const d = new Date(Date.now()+sec*1000);
+  const hm = String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  if(sec < 3600) return Math.max(1,Math.round(sec/60))+" 分钟后刷新";
+  if(sec < 86400) return (Math.round(sec/360)/10).toString().replace(/\.0$/,"")+" 小时后刷新 · "+hm;
+  const md = (d.getMonth()+1)+"月"+d.getDate()+"日 "+hm;
+  return Math.round(sec/86400)+" 天后刷新 · "+md;
+}
+function quotaHtml(q){
+  if(!q || (!q.primary && !q.secondary)) return "";
+  let rows = "";
+  const one = (label,w)=>{
+    if(!w) return "";
+    const remain = Math.max(0, Math.min(100, 100 - (w.usedPercent??0)));
+    const cls = remain<=0 ? "empty" : remain<20 ? "low" : "";
+    return `<div class="q-row"><span class="q-label">${label}</span>
+      <div class="q-track"><div class="q-fill ${cls}" style="width:${remain}%"></div></div>
+      <span class="q-val">剩 ${Math.round(remain)}%</span>
+      <span class="q-reset">${esc(fmtReset(w.resetAt,w.resetAfterSeconds))}</span></div>`;
+  };
+  rows += one("5 小时", q.primary) + one("本周", q.secondary);
+  const stale = q.stale && q.checkedAt ? `<div class="q-stale">上次记录 ${esc(q.checkedAt)}</div>` : "";
+  return `<div class="quota">${rows}${stale}</div>`;
+}
+function render(s){
+  state = s;
+  applyTheme(s.theme);
+  const banner = $("repairBanner");
+  if(s.currentNeedsRepair){
+    banner.innerHTML = `<div class="note">Codex 现在的登录不完整（常见于插件导出的文件），用下去会反复重新连接、报 400。已拦下、没有存成健康账号，点下面重新授权修复。
+      <div class="acts"><button class="btn" id="repairBtn" style="--accent:#e8a13a">重新授权修复</button></div></div>`;
+    $("repairBtn").onclick = ()=>{
+      const t = s.accounts.find(a=>a.id===s.currentProfileId);
+      startWizard(t || null, "在浏览器里登录这个账号确认授权，修复后就能正常接力。");
+    };
+  } else banner.innerHTML = "";
+  const box = $("accounts");
+  if(!s.accounts.length){
+    box.innerHTML = `<div class="empty"><div class="big">还没有账号</div>点下面「添加账号」，在浏览器里登录确认即可</div>`;
+  } else {
+    box.innerHTML = s.accounts.map((a,i)=>{
+      const c = COLORS[Math.abs(a.seed)%8];
+      const size = a.current ? 64 : 50;
+      const health = a.health==="Ok"
+        ? `<span class="dot"></span>${a.current?"当前使用 · 可用":"可用"}${a.lastUsed?" · "+esc(a.lastUsed.slice(5,16)):""}`
+        : `<span class="dot bad"></span>登录已失效，需要重新授权`;
+      const btn = a.current
+        ? (a.health==="Ok"
+          ? `<button class="btn" data-act="open" style="--accent:${c.accent}">打开 Codex</button>`
+          : `<div class="btnrow"><button class="btn ghost" data-act="open">打开 Codex</button><button class="btn" data-act="reauth" data-id="${a.id}" style="--accent:#e8a13a">重新授权</button></div>`)
+        : (a.health==="Ok"
+          ? `<button class="btn" data-act="switch" data-id="${a.id}" style="--accent:${c.accent}">切换此账号</button>`
+          : `<button class="btn" data-act="reauth" data-id="${a.id}" style="--accent:#e8a13a">重新授权</button>`);
+      return `<div class="card ${a.current?"current":""}" data-id="${a.id}" data-current="${a.current?1:0}"
+          style="--accent:${c.accent};--tint:${c.tint}">
+        <div class="row">
+          <div class="avatar" style="width:${size}px;height:${size}px">${avatarSvg(a.seed)}</div>
+          <div class="meta"><div class="name">${esc(a.name)}</div><div class="sub">${health}</div></div>
+          ${a.current?"":btn}
+        </div>
+        ${quotaHtml(a.quota)}
+        ${a.current?btn:""}
+      </div>`;
+    }).join("");
+  }
+  document.querySelectorAll("#themeSeg button").forEach(b=>
+    b.classList.toggle("on", b.dataset.v===s.settings.themeMode));
+  $("autoStartSw").classList.toggle("on", !!s.settings.autoStart);
+  const next = s.accounts.length+1;
+  if(document.activeElement !== $("wizName")) $("wizName").value = next+"号";
+}
+function applyTheme(t){
+  if(t==="dark"||t==="light") document.documentElement.dataset.theme = t;
+}
+function show(view){
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
+  $(view).classList.add("on");
+  document.querySelector("main").scrollTop = 0;
+}
+let toastTimer;
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("on"), 3400);
+}
+function dialog(html){ $("dialog").innerHTML = html; $("mask").classList.add("on"); }
+function closeDialog(){ $("mask").classList.remove("on"); }
+function confirmDlg(title, body, okText, danger){
+  return new Promise(res=>{
+    dialog(`<h3>${esc(title)}</h3><p>${esc(body)}</p>
+      <div class="acts"><button class="btn ghost" id="dlgNo">取消</button>
+      <button class="btn" id="dlgYes" style="--accent:${danger?"#e5484d":"#2563eb"}">${esc(okText)}</button></div>`);
+    $("dlgNo").onclick = ()=>{ closeDialog(); res(false); };
+    $("dlgYes").onclick = ()=>{ closeDialog(); res(true); };
+  });
+}
+async function guard(fn){
+  try{ await fn(); }
+  catch(e){ toast(e.message || "出了一点小问题，请再试一次"); }
+}
+
+/* ================= 主页操作 ================= */
+$("accounts").addEventListener("click", e=>{
+  const btn = e.target.closest("button[data-act]"); if(!btn) return;
+  const id = btn.dataset.id;
+  const acct = state.accounts.find(a=>a.id===id);
+  if(btn.dataset.act==="open") guard(()=>call("openCodex"));
+  if(btn.dataset.act==="switch") guard(async ()=>{
+    if(!await confirmDlg("切换到「"+acct.name+"」",
+      "切换会关闭 Codex 并重新打开，正在运行的任务会中断。切换后打开原对话输入「继续」即可接着跑。","确认切换")) return;
+    btn.disabled = true; btn.textContent = "切换中…";
+    const r = await call("switch",{id});
+    toast("已切换到「"+r.name+"」，打开原对话输入「继续」");
+  });
+  if(btn.dataset.act==="reauth") startWizard(acct);
+});
+$("accounts").addEventListener("contextmenu", e=>{
+  const card = e.target.closest(".card"); if(!card) return;
+  e.preventDefault();
+  const a = state.accounts.find(x=>x.id===card.dataset.id); if(!a) return;
+  const items = [];
+  if(!a.current) items.push(["切换此账号", ()=>card.querySelector('[data-act="switch"],[data-act="reauth"]')?.click()]);
+  if(a.current) items.push(["重新接力（用存档登录）", ()=>guard(async ()=>{
+    if(!await confirmDlg("重新接力","会关闭 Codex，用存档里的登录重新打开。","确认")) return;
+    await call("switch",{id:a.id,force:true}); toast("已重新接力");
+  })]);
+  items.push(["重新授权", ()=>startWizard(a)]);
+  items.push(["改名", ()=>renameDlg(a)]);
+  items.push(["上移", ()=>guard(()=>call("move",{id:a.id,dir:"Up"}))]);
+  items.push(["下移", ()=>guard(()=>call("move",{id:a.id,dir:"Down"}))]);
+  items.push(["删除账号", ()=>guard(async ()=>{
+    if(!await confirmDlg("删除「"+a.name+"」","只删除本应用里的存档，不影响账号本身。","删除",true)) return;
+    await call("remove",{id:a.id}); toast("已删除「"+a.name+"」");
+  }), true]);
+  const menu = $("menu");
+  menu.innerHTML = "";
+  items.forEach(([label,fn,danger])=>{
+    const b = document.createElement("button");
+    b.textContent = label; if(danger) b.className = "danger";
+    b.onclick = ()=>{ menu.style.display="none"; fn(); };
+    menu.appendChild(b);
+  });
+  menu.style.display = "block";
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(e.clientX, innerWidth-r.width-8)+"px";
+  menu.style.top = Math.min(e.clientY, innerHeight-r.height-8)+"px";
+});
+document.addEventListener("click", e=>{
+  if(!e.target.closest("#menu")) $("menu").style.display = "none";
+});
+function renameDlg(a){
+  dialog(`<h3>改名</h3><input id="renameInput" value="${esc(a.name)}">
+    <div class="acts"><button class="btn ghost" id="dlgNo">取消</button>
+    <button class="btn" id="dlgYes">保存</button></div>`);
+  const inp = $("renameInput"); inp.focus(); inp.select();
+  $("dlgNo").onclick = closeDialog;
+  const save = ()=>guard(async ()=>{
+    await call("rename",{id:a.id,name:inp.value}); closeDialog();
+  });
+  $("dlgYes").onclick = save;
+  inp.onkeydown = e=>{ if(e.key==="Enter") save(); };
+}
+
+/* ================= 设置 ================= */
+$("gearBtn").onclick = ()=>show("viewSettings");
+$("settingsBack").onclick = ()=>show("viewHome");
+$("themeSeg").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  guard(()=>call("setTheme",{mode:b.dataset.v}));
+});
+$("autoStartSw").onclick = ()=>guard(()=>
+  call("setAutoStart",{enabled:!state.settings.autoStart}));
+
+/* ================= 向导 ================= */
+let wizTarget = null; // 重新授权的目标账号
+function startWizard(target, note){
+  wizTarget = target || null;
+  stopCountdown();
+  $("wizStep1").classList.remove("hidden");
+  $("wizStep2").classList.add("hidden");
+  $("wizSwitchNote").classList.add("hidden");
+  if(target) $("wizName").value = target.name;
+  const err = $("wizErrorNote");
+  if(note){ err.textContent = note; err.classList.remove("hidden"); }
+  else err.classList.add("hidden");
+  show("viewWizard");
+}
+let countdownTimer = null;
+function stopCountdown(){ if(countdownTimer){ clearInterval(countdownTimer); countdownTimer = null; } }
+function startCountdown(expiresAt){
+  stopCountdown();
+  const el = $("wizCountdown");
+  const tick = ()=>{
+    const left = Math.round((expiresAt - Date.now())/1000);
+    if(left <= 0){
+      stopCountdown();
+      el.innerHTML = "一次性码已过期，点下面重新获取";
+      $("wizReget").classList.remove("hidden");
+      $("wizWaitText").textContent = "一次性码已过期";
+      return;
+    }
+    el.innerHTML = `一次性码 <span class="countdown">${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}</span> 后过期`;
+  };
+  tick();
+  countdownTimer = setInterval(tick, 1000);
+}
+$("addBtn").onclick = ()=>startWizard(null);
+$("wizBack").onclick = ()=>{ stopCountdown(); guard(()=>call("wizardCancel")); show("viewHome"); };
+$("wizSwitchLink").onclick = ()=>$("wizSwitchNote").classList.toggle("hidden");
+$("wizOpenSettings").onclick = ()=>guard(()=>call("openUrl",{url:"https://chatgpt.com/#settings/Security"}));
+$("wizStart").onclick = ()=>guard(async ()=>{
+  const name = $("wizName").value.trim();
+  if(!name){ toast("先给账号起个名字"); return; }
+  $("wizErrorNote").classList.add("hidden");
+  $("wizReget").classList.add("hidden");
+  $("wizStart").disabled = true; $("wizStart").textContent = "正在生成一次性码…";
+  try{
+    await call("wizardStart",{name, targetId: wizTarget?wizTarget.id:""});
+    $("wizStep1").classList.add("hidden");
+    $("wizStep2").classList.remove("hidden");
+    $("wizCode").textContent = "····-····";
+    $("wizWaitText").textContent = "正在生成一次性码…";
+  } finally {
+    $("wizStart").disabled = false; $("wizStart").textContent = "开始授权";
+  }
+});
+$("wizCode").onclick = ()=>{
+  const code = $("wizCode").textContent.trim();
+  if(code && !code.includes("·")) guard(async ()=>{ await call("copy",{text:code}); toast("一次性码已复制"); });
+};
+$("wizOpenAuth").onclick = ()=>guard(()=>call("wizardOpenAuth"));
+$("wizCancel").onclick = ()=>{ stopCountdown(); guard(()=>call("wizardCancel")); show("viewHome"); };
+$("wizReget").onclick = ()=>{ stopCountdown(); $("wizStart").click(); }; // 开始授权会先停掉旧会话
+$("wizImportLink").onclick = ()=>guard(async ()=>{
+  const name = $("wizName").value.trim();
+  if(!name){ toast("先给账号起个名字"); return; }
+  const r = await call("importFile",{name});
+  if(r.cancelled) return;
+  if(r.needsReauth){
+    const t = r.targetId ? state.accounts.find(a=>a.id===r.targetId) : null;
+    startWizard(t || null,
+      "这个登录文件不完整（缺少可续期的凭证，插件导出的文件都这样），已拦下、没有换进 Codex。点「开始授权」，在浏览器里登录这个账号确认，就能修复。");
+    if(!t) $("wizName").value = name;
+    return;
+  }
+  toast(r.updated ? "账号存档已更新" : "账号已添加");
+  show("viewHome");
+});
+function wizardEvent(d){
+  if(d.phase==="code"){
+    $("wizCode").textContent = d.code || "····-····";
+    $("wizWaitText").textContent = "等待你在浏览器里确认…";
+    $("wizReget").classList.add("hidden");
+    if(d.expiresAt) startCountdown(d.expiresAt);
+  }
+  if(d.phase==="done"){
+    stopCountdown();
+    toast(d.updated ? "重新授权完成" : "账号添加完成");
+    show("viewHome");
+  }
+  if(d.phase==="error"){
+    stopCountdown();
+    $("wizStep1").classList.remove("hidden");
+    $("wizStep2").classList.add("hidden");
+    const err = $("wizErrorNote");
+    err.innerHTML = esc(d.message || "授权没成功，请再试一次") +
+      `<div class="acts">${d.kind==="switch"?'<button class="btn ghost" id="errOpenSettings">打开 ChatGPT 设置</button>':""}` +
+      `<button class="btn" id="errRetry">重新获取一次性码</button></div>`;
+    err.classList.remove("hidden");
+    const os = $("errOpenSettings");
+    if(os) os.onclick = ()=>guard(()=>call("openUrl",{url:"https://chatgpt.com/#settings/Security"}));
+    $("errRetry").onclick = ()=>$("wizStart").click();
+  }
+}
+
+/* ================= 窗口 ================= */
+$("minBtn").onclick = ()=>call("window",{action:"minimize"});
+$("closeBtn").onclick = ()=>call("window",{action:"close"});
+$("titlebar").addEventListener("mousedown", e=>{
+  if(e.target.closest("button")) return;
+  call("window",{action:"drag"});
+});
+
+/* ================= 演示数据（无宿主时截图自检） ================= */
+async function mockCall(method,args){
+  const now = Date.now();
+  const demo = {
+    theme: document.documentElement.dataset.theme,
+    codexInstalled:true, currentNeedsRepair:false, currentProfileId:"2",
+    settings:{themeMode:document.documentElement.dataset.theme,autoStart:false},
+    accounts:[
+      {id:"2",name:"2号",seed:1,current:true,health:"Ok",lastUsed:"2026-12-15 02:20",
+       quota:{primary:{usedPercent:38,resetAt:new Date(now+2.4*3600e3).toISOString()},
+              secondary:{usedPercent:57,resetAt:new Date(now+3.2*86400e3).toISOString()}}},
+      {id:"1",name:"1号",seed:0,current:false,health:"Ok",lastUsed:"2026-12-15 00:51",
+       quota:{primary:{usedPercent:100,resetAt:new Date(now+0.7*3600e3).toISOString()},
+              secondary:{usedPercent:82,resetAt:new Date(now+1.1*86400e3).toISOString()}}},
+      {id:"3",name:"3号",seed:2,current:false,health:"Ok",lastUsed:"2026-12-15 02:18",
+       quota:{primary:{usedPercent:6,resetAt:new Date(now+4.6*3600e3).toISOString()},
+              secondary:{usedPercent:12,resetAt:new Date(now+5.4*86400e3).toISOString()}}}
+    ]
+  };
+  if(method==="getState") return demo;
+  if(method==="setTheme"){ document.documentElement.dataset.theme = args.mode==="dark"?"dark":"light";
+    demo.settings.themeMode = args.mode; render(demo); return {}; }
+  return {};
+}
+const q = new URLSearchParams(location.search);
+if(q.get("theme")) document.documentElement.dataset.theme = q.get("theme");
+call("getState").then(render).catch(e=>toast(e.message));
+if(q.get("view")==="settings") show("viewSettings");
+if(q.get("view")==="wizard") startWizard(null);
+if(q.get("view")==="wizard2"){ startWizard(null);
+  $("wizStep1").classList.add("hidden"); $("wizStep2").classList.remove("hidden");
+  $("wizCode").textContent = "K7QX-2941"; }
+</script>
+</body>
+</html>
